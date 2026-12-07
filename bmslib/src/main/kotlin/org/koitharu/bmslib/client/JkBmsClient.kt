@@ -26,6 +26,10 @@ import org.koitharu.bmslib.model.BalanceState
 import org.koitharu.bmslib.model.BmsAlarm
 import org.koitharu.bmslib.model.BmsDescriptor
 import org.koitharu.bmslib.model.BmsTelemetry
+import org.koitharu.bmslib.model.ConnectionState.CONNECTED
+import org.koitharu.bmslib.model.ConnectionState.CONNECTING
+import org.koitharu.bmslib.model.ConnectionState.DISCONNECTED
+import org.koitharu.bmslib.model.ConnectionState.DISCONNECTED_BY_USER
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.EnumSet
@@ -35,10 +39,10 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("MissingPermission")
 internal class JkBmsClient(
-    descriptor: BmsDescriptor,
+    override val descriptor: BmsDescriptor,
     coroutineScope: CoroutineScope,
     private val context: Context
-) : BmsClient(descriptor) {
+) : BmsClient {
 
     private val connectionScope: CoroutineScope = CoroutineScope(
         coroutineScope.coroutineContext +
@@ -47,16 +51,17 @@ internal class JkBmsClient(
     )
 
     override val telemetry = MutableStateFlow(BmsTelemetry())
-    override val isConnected = MutableStateFlow(false)
+    override val connectionState = MutableStateFlow(DISCONNECTED)
 
     private var bluetoothGatt: BluetoothGatt? = null
     private var rxCharacteristic: BluetoothGattCharacteristic? = null
-    private val rxBuffer = ByteBuffer.allocate(320)// ArrayList<Byte>(320)
+    private val rxBuffer = ByteBuffer.allocate(320)
 
     override fun connect() {
-        if (isConnected.value) {
-            disconnect()
+        if (connectionState.value.isConnectedOrConnecting) {
+            return
         }
+        connectionState.value = CONNECTING
         val adapter =
             (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
         val device = adapter.getRemoteDevice(descriptor.address)
@@ -65,13 +70,13 @@ internal class JkBmsClient(
     }
 
     override fun disconnect() {
+        connectionState.value = DISCONNECTED_BY_USER
         bluetoothGatt?.disconnect()
     }
 
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                isConnected.value = true
                 gatt.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 onDisconnected()
@@ -167,6 +172,7 @@ internal class JkBmsClient(
         }
 
         if (rxBuffer.position() >= 300) {
+            connectionState.compareAndSet(CONNECTING, CONNECTED)
             val frame = rxBuffer.array()
             rxBuffer.clear()
             parseBdFrame(frame)?.let { status ->
@@ -314,12 +320,14 @@ internal class JkBmsClient(
 
     private fun onDisconnected() {
         telemetry.value = BmsTelemetry()
-        isConnected.value = false
         connectionScope.coroutineContext[Job]?.cancelChildren()
         bluetoothGatt?.close()
         bluetoothGatt = null
         rxCharacteristic = null
         rxBuffer.clear()
+        if (connectionState.value != DISCONNECTED_BY_USER) {
+            connectionState.value = DISCONNECTED
+        }
     }
 
     private companion object {

@@ -21,4 +21,5 @@
     <string name="no_permissions_message">The app does not have mandatory permissions to access Bluetooth devices.</string>
     <string name="bluetooth_disabled">Bluetooth is disabled</string>
     <string name="bluetooth_disabled_message">You need to turn on your Bluetooth adapter to continue</string>
+    <string name="disconnect">Disconnect</string>
 </resources>

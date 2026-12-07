@@ -29,10 +29,13 @@ import org.koitharu.mybms.ui.common.batteryIcon
 @Composable
 fun BatteryPercentWidget(
     modifier: Modifier = Modifier,
+    isLoading: Boolean,
     percent: Int,
     voltage: Double,
     isCharging: Boolean,
-) = DashboardWidget {
+) = DashboardWidget(
+    isLoading = isLoading,
+) {
     Row(
         modifier = Modifier.padding(DashboardWidgetDefaults.outerPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -89,6 +92,7 @@ fun BatteryPercentWidget(
 @Preview
 private fun PreviewBatteryPercentWidget() = DashboardWidgetPreview {
     BatteryPercentWidget(
+        isLoading = false,
         percent = 25,
         voltage = 12.9,
         isCharging = false,
@@ -99,6 +103,7 @@ private fun PreviewBatteryPercentWidget() = DashboardWidgetPreview {
 @Preview
 private fun PreviewChargingBatteryPercentWidget() = DashboardWidgetPreview {
     BatteryPercentWidget(
+        isLoading = false,
         percent = 64,
         voltage = 13.1,
         isCharging = true,
@@ -109,6 +114,7 @@ private fun PreviewChargingBatteryPercentWidget() = DashboardWidgetPreview {
 @Preview
 private fun PreviewEmptyBatteryPercentWidget() = DashboardWidgetPreview {
     BatteryPercentWidget(
+        isLoading = false,
         percent = -1,
         voltage = Double.NaN,
         isCharging = false,

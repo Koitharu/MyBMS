@@ -22,9 +22,12 @@ import kotlin.Double.Companion.NaN
 
 @Composable
 fun PowerWidget(
+    isLoading: Boolean,
     currentAmps: Double,
     powerWatts: Double,
-) = DashboardWidget {
+) = DashboardWidget(
+    isLoading = isLoading,
+) {
     Row(
         modifier = Modifier.padding(
             start = DashboardWidgetDefaults.outerPadding,
@@ -91,6 +94,7 @@ fun PowerWidget(
 @Preview
 private fun PreviewPowerWidget() = DashboardWidgetPreview {
     PowerWidget(
+        isLoading = false,
         currentAmps = 20.1,
         powerWatts = 420.0,
     )
@@ -100,6 +104,7 @@ private fun PreviewPowerWidget() = DashboardWidgetPreview {
 @Preview
 private fun PreviewEmptyPowerWidget() = DashboardWidgetPreview {
     PowerWidget(
+        isLoading = false,
         currentAmps = NaN,
         powerWatts = NaN,
     )

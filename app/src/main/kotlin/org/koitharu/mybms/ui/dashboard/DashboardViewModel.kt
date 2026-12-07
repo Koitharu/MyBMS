@@ -6,21 +6,21 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.koitharu.bmslib.client.BmsClient
 import org.koitharu.bmslib.model.BmsDescriptor
-import org.koitharu.bmslib.util.runCatchingCancellable
 import org.koitharu.mybms.connection.BmsConnectionManager
 import org.koitharu.mybms.ui.common.MviViewModel
 
 @HiltViewModel(assistedFactory = DashboardViewModel.Factory::class)
 class DashboardViewModel @AssistedInject constructor(
-    @Assisted bms: BmsDescriptor,
-    connectionManager: BmsConnectionManager,
-) : MviViewModel<DashboardState, Nothing, Nothing>(DashboardState(bms)) {
+    @Assisted private val bms: BmsDescriptor,
+    private val connectionManager: BmsConnectionManager,
+) : MviViewModel<DashboardState, DashboardIntent, Nothing>(DashboardState(bms)) {
 
-    private val client = connectionManager.getOrCreate(bms)
+    private val client: BmsClient
+        get() = connectionManager.getOrCreate(bms)
 
     init {
         viewModelScope.launch(Dispatchers.Default) {
@@ -31,32 +31,25 @@ class DashboardViewModel @AssistedInject constructor(
         connectToBms()
     }
 
-    override fun handleIntent(intent: Nothing) {
-        TODO("Not yet implemented")
+    override fun handleIntent(intent: DashboardIntent) {
+        when (intent) {
+            DashboardIntent.Connect -> client.connect()
+            DashboardIntent.Disconnect -> client.disconnect()
+        }
     }
 
-    private fun connectToBms() = viewModelScope.launch {
-        viewModelScope.launch(Dispatchers.Default) {
-            runCatchingCancellable {
-                state.update { it.copy(connectionState = ConnectionState.CONNECTING) }
-                client.isConnected
-                    .drop(1)
-                    .collect { isConnected ->
-                        state.update {
-                            it.copy(
-                                connectionState = if (isConnected) {
-                                    ConnectionState.CONNECTED
-                                } else {
-                                    ConnectionState.DISCONNECTED
-                                }
-                            )
-                        }
+    private fun connectToBms() = viewModelScope.launch(Dispatchers.Default) {
+        launch {
+            client.connectionState
+                .collect { connectionState ->
+                    state.update {
+                        it.copy(
+                            connectionState = connectionState
+                        )
                     }
-                client.connect()
-            }.onFailure {
-                it.printStackTrace()
-            }
+                }
         }
+        client.connect()
     }
 
     @AssistedFactory

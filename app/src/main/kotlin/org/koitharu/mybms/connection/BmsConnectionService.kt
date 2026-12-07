@@ -29,11 +29,24 @@ class BmsConnectionService : LifecycleService() {
 
     private lateinit var notificationFactory: NotificationFactory
     private lateinit var notificationManager: NotificationManagerCompat
+    private lateinit var actionReceiver: BmsActionReceiver
 
     override fun onCreate() {
         super.onCreate()
         notificationFactory = NotificationFactory(this)
         notificationManager = NotificationManagerCompat.from(this)
+        actionReceiver = BmsActionReceiver(connectionManager)
+        ContextCompat.registerReceiver(
+            this,
+            actionReceiver,
+            BmsActionReceiver.createIntentFilter(),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(actionReceiver)
+        super.onDestroy()
     }
 
     @SuppressLint("InlinedApi")
@@ -64,12 +77,12 @@ class BmsConnectionService : LifecycleService() {
                         flowOf(null)
                     } else {
                         combine(
-                            client.isConnected,
+                            client.connectionState,
                             client.telemetry
-                        ) { isConnected, telemetry ->
+                        ) { connectionState, telemetry ->
                             notificationFactory.create(
                                 bms = bms,
-                                isConnected = isConnected,
+                                connectionState = connectionState,
                                 telemetry = telemetry
                             )
                         }

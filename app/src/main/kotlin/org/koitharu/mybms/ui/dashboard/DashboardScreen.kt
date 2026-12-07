@@ -1,11 +1,14 @@
 package org.koitharu.mybms.ui.dashboard
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -14,15 +17,18 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.koitharu.bmslib.model.BmsDescriptor
+import org.koitharu.bmslib.model.ConnectionState
 import org.koitharu.mybms.R
+import org.koitharu.mybms.ui.common.MviIntentHandler
+import org.koitharu.mybms.ui.common.compose.IconButtonWithTooltip
 import org.koitharu.mybms.ui.common.rememberSnackbarErrorHandler
-import org.koitharu.mybms.ui.dashboard.ConnectionState.CONNECTED
-import org.koitharu.mybms.ui.dashboard.ConnectionState.CONNECTING
-import org.koitharu.mybms.ui.dashboard.ConnectionState.DISCONNECTED
+import org.koitharu.mybms.ui.dashboard.DashboardIntent.Connect
+import org.koitharu.mybms.ui.dashboard.DashboardIntent.Disconnect
 import org.koitharu.mybms.ui.dashboard.widgets.BatteryPercentWidget
 import org.koitharu.mybms.ui.dashboard.widgets.PowerWidget
 import kotlin.Double.Companion.NaN
@@ -38,7 +44,8 @@ fun DashboardScreen(
     val state by viewModel.collectState()
     DashboardContent(
         state = state,
-        snackbarHostState = errorHandler.snackbarHostState
+        snackbarHostState = errorHandler.snackbarHostState,
+        handleIntent = viewModel,
     )
 }
 
@@ -46,6 +53,7 @@ fun DashboardScreen(
 private fun DashboardContent(
     state: DashboardState,
     snackbarHostState: SnackbarHostState,
+    handleIntent: MviIntentHandler<DashboardIntent>,
 ) = Scaffold(
     modifier = Modifier.fillMaxSize(),
     snackbarHost = {
@@ -60,12 +68,41 @@ private fun DashboardContent(
                 Text(
                     stringResource(
                         when (state.connectionState) {
-                            CONNECTING -> R.string.connecting_
-                            CONNECTED -> R.string.connected
-                            DISCONNECTED -> R.string.not_connected
+                            ConnectionState.CONNECTING -> R.string.connecting_
+                            ConnectionState.CONNECTED -> R.string.connected
+                            ConnectionState.DISCONNECTED_BY_USER,
+                            ConnectionState.DISCONNECTED -> R.string.not_connected
                         }
                     )
                 )
+            },
+            actions = {
+                Crossfade(
+                    targetState = state.connectionState.isConnectedOrConnecting,
+                    animationSpec = tween(durationMillis = 300)
+                ) { isConnected ->
+                    if (isConnected) {
+                        IconButtonWithTooltip(
+                            tooltip = stringResource(R.string.disconnect),
+                            onClick = { handleIntent(Disconnect) },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_plug_off),
+                                contentDescription = stringResource(R.string.disconnect)
+                            )
+                        }
+                    } else {
+                        IconButtonWithTooltip(
+                            tooltip = stringResource(R.string.connect),
+                            onClick = { handleIntent(Connect) },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_power_plug),
+                                contentDescription = stringResource(R.string.connect)
+                            )
+                        }
+                    }
+                }
             }
         )
     },
@@ -79,6 +116,7 @@ private fun DashboardContent(
     ) {
         item(key = "percent") {
             BatteryPercentWidget(
+                isLoading = state.isLoading,
                 percent = state.telemetry?.socPercent ?: -1,
                 voltage = state.telemetry?.voltageVolts ?: NaN,
                 isCharging = state.telemetry?.isCharging == true
@@ -86,6 +124,7 @@ private fun DashboardContent(
         }
         item(key = "power") {
             PowerWidget(
+                isLoading = state.isLoading,
                 currentAmps = state.telemetry?.currentAmps ?: NaN,
                 powerWatts = state.telemetry?.powerWatts ?: NaN,
             )

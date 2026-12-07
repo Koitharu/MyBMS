@@ -7,19 +7,20 @@ import kotlinx.coroutines.flow.StateFlow
 import org.koitharu.bmslib.model.BmsDescriptor
 import org.koitharu.bmslib.model.BmsProtocol
 import org.koitharu.bmslib.model.BmsTelemetry
+import org.koitharu.bmslib.model.ConnectionState
 import javax.inject.Inject
 
-sealed class BmsClient(
-    val descriptor: BmsDescriptor,
-) {
+sealed interface BmsClient {
 
-    abstract val telemetry: StateFlow<BmsTelemetry>
+    val descriptor: BmsDescriptor
 
-    abstract val isConnected: StateFlow<Boolean>
+    val telemetry: StateFlow<BmsTelemetry>
 
-    abstract fun connect()
+    val connectionState: StateFlow<ConnectionState>
 
-    abstract fun disconnect()
+    fun connect()
+
+    fun disconnect()
 
     class Factory @Inject internal constructor(
         @ApplicationContext private val context: Context,

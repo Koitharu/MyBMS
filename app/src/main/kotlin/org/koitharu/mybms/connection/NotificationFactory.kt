@@ -6,10 +6,18 @@ import android.content.Intent
 import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationCompat.CATEGORY_STATUS
+import androidx.core.app.NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
+import androidx.core.app.NotificationCompat.PRIORITY_LOW
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
 import org.koitharu.bmslib.model.BmsDescriptor
 import org.koitharu.bmslib.model.BmsTelemetry
+import org.koitharu.bmslib.model.ConnectionState
+import org.koitharu.bmslib.model.ConnectionState.CONNECTED
+import org.koitharu.bmslib.model.ConnectionState.CONNECTING
+import org.koitharu.bmslib.model.ConnectionState.DISCONNECTED
+import org.koitharu.bmslib.model.ConnectionState.DISCONNECTED_BY_USER
 import org.koitharu.bmslib.util.format
 import org.koitharu.mybms.R
 import org.koitharu.mybms.ui.MainActivity
@@ -30,23 +38,37 @@ class NotificationFactory(
 
     fun create(
         bms: BmsDescriptor,
-        isConnected: Boolean,
+        connectionState: ConnectionState,
         telemetry: BmsTelemetry,
     ): Notification {
         ensureChannelExist(bms)
         val builder = newBuilder(bms)
-        if (!isConnected) {
-            builder.setContentTitle(context.getString(R.string.not_connected))
-        } else {
-            if (telemetry.socPercent > 0) {
-                val state = context.getString(chargingState(telemetry.currentAmps))
-                builder.setContentTitle(telemetry.socPercent.toString() + "% • $state")
-            } else {
-                builder.setContentTitle(context.getString(R.string.loading_))
+        when (connectionState) {
+            CONNECTING -> {
+                builder.setContentTitle(context.getString(R.string.connecting_))
             }
-            builder.setContentText(telemetry.buildSummary())
+
+            CONNECTED -> {
+                if (telemetry.socPercent > 0) {
+                    val state = context.getString(chargingState(telemetry.currentAmps))
+                    builder.setContentTitle(telemetry.socPercent.toString() + "% • $state")
+                } else {
+                    builder.setContentTitle(context.getString(R.string.loading_))
+                }
+                builder.setContentText(telemetry.buildSummary())
+            }
+
+            DISCONNECTED,
+            DISCONNECTED_BY_USER -> builder.setContentTitle(context.getString(R.string.not_connected))
         }
         builder.setSmallIcon(telemetry.smallIcon())
+        if (connectionState != DISCONNECTED_BY_USER) {
+            builder.addAction(
+                0,
+                context.getString(R.string.disconnect),
+                BmsActionReceiver.getDisconnectIntent(context, bms.address)
+            )
+        }
         return builder.build()
     }
 
@@ -55,6 +77,11 @@ class NotificationFactory(
             .setSubText(bms.displayName)
             .setSmallIcon(R.drawable.ic_stat_battery_unknown)
             .setSilent(true)
+            .setPriority(PRIORITY_LOW)
+            .setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)
+            .setOngoing(true)
+            .setCategory(CATEGORY_STATUS)
+            .setShowWhen(false)
             .setContentIntent(
                 PendingIntentCompat.getActivity(
                     context, 0, Intent(
@@ -64,7 +91,6 @@ class NotificationFactory(
                 )
             )
 
-
     private fun ensureChannelExist(bms: BmsDescriptor) {
         val channelId = bms.channelId()
         if (notificationManager.getNotificationChannel(channelId) != null) {
@@ -72,7 +98,7 @@ class NotificationFactory(
         }
         val channel = NotificationChannelCompat.Builder(
             channelId,
-            NotificationManagerCompat.IMPORTANCE_DEFAULT
+            NotificationManagerCompat.IMPORTANCE_LOW
         ).setName(bms.displayName)
             .build()
         notificationManager.createNotificationChannel(channel)
@@ -80,7 +106,7 @@ class NotificationFactory(
 
     private fun BmsDescriptor.channelId() = "bms_$address"
 
-    private fun BmsTelemetry.buildSummary() = buildList<String> {
+    private fun BmsTelemetry.buildSummary() = buildList {
         if (!voltageVolts.isNaN()) {
             add(context.getString(R.string.template_voltage, voltageVolts.format(decimals = 1)))
         }

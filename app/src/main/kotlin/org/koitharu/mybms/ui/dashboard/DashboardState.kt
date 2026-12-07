@@ -1,9 +1,11 @@
 package org.koitharu.mybms.ui.dashboard
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import org.koitharu.bmslib.model.BmsDescriptor
 import org.koitharu.bmslib.model.BmsTelemetry
-import org.koitharu.mybms.ui.dashboard.ConnectionState.DISCONNECTED
+import org.koitharu.bmslib.model.ConnectionState
+import org.koitharu.bmslib.model.ConnectionState.DISCONNECTED
 
 @Immutable
 data class DashboardState(
@@ -17,4 +19,8 @@ data class DashboardState(
         connectionState = DISCONNECTED,
         telemetry = null,
     )
+
+    @Stable
+    val isLoading: Boolean
+        get() = telemetry == null || connectionState == ConnectionState.CONNECTING
 }
