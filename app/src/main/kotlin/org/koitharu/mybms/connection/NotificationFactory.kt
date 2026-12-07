@@ -1,0 +1,132 @@
+package org.koitharu.mybms.connection
+
+import android.app.Notification
+import android.content.Context
+import android.content.Intent
+import androidx.annotation.DrawableRes
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.PendingIntentCompat
+import org.koitharu.bmslib.model.BmsDescriptor
+import org.koitharu.bmslib.model.BmsTelemetry
+import org.koitharu.bmslib.util.format
+import org.koitharu.mybms.R
+import org.koitharu.mybms.ui.MainActivity
+import org.koitharu.mybms.ui.common.chargingState
+
+class NotificationFactory(
+    private val context: Context,
+) {
+
+    private val notificationManager = NotificationManagerCompat.from(context.applicationContext)
+
+    fun create(bms: BmsDescriptor): Notification {
+        ensureChannelExist(bms)
+        val builder = newBuilder(bms)
+
+        return builder.build()
+    }
+
+    fun create(
+        bms: BmsDescriptor,
+        isConnected: Boolean,
+        telemetry: BmsTelemetry,
+    ): Notification {
+        ensureChannelExist(bms)
+        val builder = newBuilder(bms)
+        if (!isConnected) {
+            builder.setContentTitle(context.getString(R.string.not_connected))
+        } else {
+            if (telemetry.socPercent > 0) {
+                val state = context.getString(chargingState(telemetry.currentAmps))
+                builder.setContentTitle(telemetry.socPercent.toString() + "% • $state")
+            } else {
+                builder.setContentTitle(context.getString(R.string.loading_))
+            }
+            builder.setContentText(telemetry.buildSummary())
+        }
+        builder.setSmallIcon(telemetry.smallIcon())
+        return builder.build()
+    }
+
+    private fun newBuilder(bms: BmsDescriptor) =
+        NotificationCompat.Builder(context, bms.channelId())
+            .setSubText(bms.displayName)
+            .setSmallIcon(R.drawable.ic_stat_battery_unknown)
+            .setSilent(true)
+            .setContentIntent(
+                PendingIntentCompat.getActivity(
+                    context, 0, Intent(
+                        context,
+                        MainActivity::class.java
+                    ), 0, false
+                )
+            )
+
+
+    private fun ensureChannelExist(bms: BmsDescriptor) {
+        val channelId = bms.channelId()
+        if (notificationManager.getNotificationChannel(channelId) != null) {
+            return
+        }
+        val channel = NotificationChannelCompat.Builder(
+            channelId,
+            NotificationManagerCompat.IMPORTANCE_DEFAULT
+        ).setName(bms.displayName)
+            .build()
+        notificationManager.createNotificationChannel(channel)
+    }
+
+    private fun BmsDescriptor.channelId() = "bms_$address"
+
+    private fun BmsTelemetry.buildSummary() = buildList<String> {
+        if (!voltageVolts.isNaN()) {
+            add(context.getString(R.string.template_voltage, voltageVolts.format(decimals = 1)))
+        }
+        if (!powerWatts.isNaN()) {
+            add(context.getString(R.string.template_watts, powerWatts.format(decimals = 1)))
+        }
+        if (!temp1Celsius.isNaN()) {
+            add(context.getString(R.string.template_temperature, temp1Celsius.format(decimals = 1)))
+        }
+    }.joinToString(
+        separator = " • ",
+    )
+
+    @DrawableRes
+    private fun BmsTelemetry.smallIcon(): Int {
+        return when {
+            alarms.isNotEmpty() -> if (socPercent > 50) {
+                R.drawable.ic_stat_battery_full_alert
+            } else {
+                R.drawable.ic_stat_battery_empty_alert
+            }
+
+            socPercent < 0 -> R.drawable.ic_stat_battery_unknown
+            isCharging -> when (socPercent) {
+                in 0..10 -> R.drawable.ic_stat_battery_empty_charge
+                in 10..20 -> R.drawable.ic_stat_battery_1_charge
+                in 20..36 -> R.drawable.ic_stat_battery_2_charge
+                in 36..51 -> R.drawable.ic_stat_battery_3_charge
+                in 51..72 -> R.drawable.ic_stat_battery_4_charge
+                in 72..88 -> R.drawable.ic_stat_battery_5_charge
+                in 88..100 -> R.drawable.ic_stat_battery_full_charge
+                else -> R.drawable.ic_stat_battery_unknown
+            }
+
+            else -> when (socPercent) {
+                in 0..5 -> R.drawable.ic_stat_battery_empty_alert
+                in 5..10 -> R.drawable.ic_stat_battery_0
+                in 10..20 -> R.drawable.ic_stat_battery_1
+                in 20..36 -> R.drawable.ic_stat_battery_2
+                in 36..51 -> R.drawable.ic_stat_battery_3
+                in 51..72 -> R.drawable.ic_stat_battery_4
+                in 72..86 -> R.drawable.ic_stat_battery_5
+                in 86..90 -> R.drawable.ic_stat_battery_6
+                in 90..100 -> R.drawable.ic_stat_battery_full
+                else -> R.drawable.ic_stat_battery_unknown
+            }
+        }
+    }
+}

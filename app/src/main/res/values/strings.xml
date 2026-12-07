@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">MyBMS</string>
+    <string name="not_connected">Not connected</string>
+    <string name="loading_">Loading…</string>
+    <string name="connect_to_">Connect to %s</string>
+    <string name="connect">Connect</string>
+    <string name="template_voltage">%sV</string>
+    <string name="template_current">%sA</string>
+    <string name="template_watts">%sW</string>
+    <string name="template_temperature">%s°C</string>
+    <string name="select_protocol_message">Please select your BMS type</string>
+    <string name="idle">Idle</string>
+    <string name="discharging">Discharging</string>
+    <string name="charging">Charging</string>
+    <string name="unknown">Unknown</string>
+    <string name="error_message_generic">Something went wrong</string>
+    <string name="connecting_">Connecting…</string>
+    <string name="connected">Connected</string>
+    <string name="template_dbm">%ddBm</string>
+    <string name="no_permissions">No permissions</string>
+    <string name="no_permissions_message">The app does not have mandatory permissions to access Bluetooth devices.</string>
+    <string name="bluetooth_disabled">Bluetooth is disabled</string>
+    <string name="bluetooth_disabled_message">You need to turn on your Bluetooth adapter to continue</string>
+</resources>

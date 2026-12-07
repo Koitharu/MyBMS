@@ -1,0 +1,20 @@
+package org.koitharu.mybms.ui.dashboard
+
+import androidx.compose.runtime.Immutable
+import org.koitharu.bmslib.model.BmsDescriptor
+import org.koitharu.bmslib.model.BmsTelemetry
+import org.koitharu.mybms.ui.dashboard.ConnectionState.DISCONNECTED
+
+@Immutable
+data class DashboardState(
+    val bms: BmsDescriptor,
+    val connectionState: ConnectionState,
+    val telemetry: BmsTelemetry?,
+) {
+
+    constructor(bms: BmsDescriptor) : this(
+        bms = bms,
+        connectionState = DISCONNECTED,
+        telemetry = null,
+    )
+}
