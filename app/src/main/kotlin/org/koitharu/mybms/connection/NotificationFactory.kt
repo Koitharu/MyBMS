@@ -110,8 +110,14 @@ class NotificationFactory(
         if (!voltageVolts.isNaN()) {
             add(context.getString(R.string.template_voltage, voltageVolts.format(decimals = 1)))
         }
-        if (!powerWatts.isNaN()) {
-            add(context.getString(R.string.template_watts, powerWatts.format(decimals = 1)))
+        if (isCharging) {
+            if (!currentAmps.isNaN()) {
+                add(context.getString(R.string.template_current, currentAmps.format(decimals = 1)))
+            }
+        } else {
+            if (!powerWatts.isNaN()) {
+                add(context.getString(R.string.template_watts, powerWatts.format(decimals = 1)))
+            }
         }
         if (!temp1Celsius.isNaN()) {
             add(context.getString(R.string.template_temperature, temp1Celsius.format(decimals = 1)))

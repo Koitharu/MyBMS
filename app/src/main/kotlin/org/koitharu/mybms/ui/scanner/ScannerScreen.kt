@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,24 +39,26 @@ import kotlinx.collections.immutable.ImmutableList
 import org.koitharu.bmslib.model.BmsDescriptor
 import org.koitharu.bmslib.model.BmsProtocol
 import org.koitharu.mybms.R
+import org.koitharu.mybms.ui.common.EnableBluetoothButton
 import org.koitharu.mybms.ui.common.MviIntentHandler
 import org.koitharu.mybms.ui.common.compose.EmptyState
 import org.koitharu.mybms.ui.common.compose.FlowCollectEffect
 import org.koitharu.mybms.ui.common.rememberPermissionsCheck
 import org.koitharu.mybms.ui.common.rememberSnackbarErrorHandler
+import org.koitharu.mybms.ui.navigation.LocalNavBackStack
+import org.koitharu.mybms.ui.navigation.NavDestination
 import org.koitharu.mybms.ui.scanner.ScannerEffect.OnError
 import org.koitharu.mybms.ui.scanner.ScannerEffect.OpenDashboard
 
 @Composable
-fun ScannerScreen(
-    onBmsClick: (BmsDescriptor) -> Unit,
-) {
+fun ScannerScreen() {
     val viewModel = hiltViewModel<ScannerViewModel>()
     val errorHandler = rememberSnackbarErrorHandler()
+    val backStack = LocalNavBackStack.current
     FlowCollectEffect(viewModel.effect) { effect ->
         when (effect) {
             is OnError -> errorHandler.showErrorMessage(effect.error)
-            is OpenDashboard -> onBmsClick(effect.bms)
+            is OpenDashboard -> backStack.add(NavDestination.Dashboard(effect.bms))
         }
     }
     val state by viewModel.collectState()
@@ -115,7 +118,9 @@ private fun ScannerContent(
             iconResId = R.drawable.ic_bluetooth_disabled,
             title = stringResource(R.string.bluetooth_disabled),
             message = stringResource(R.string.bluetooth_disabled_message),
-        )
+        ) {
+            EnableBluetoothButton()
+        }
 
         else -> ScannerList(
             foundDevices = state.foundDevices,
@@ -141,7 +146,11 @@ private fun ScannerList(
             key = { it.address },
         ) { bms ->
             BmsItem(bms) {
-                selectedItem = bms
+                bms.protocol?.let { protocol ->
+                    handleIntent(ScannerIntent.Connect(bms, protocol))
+                } ?: run {
+                    selectedItem = bms
+                }
             }
         }
     }
@@ -169,6 +178,7 @@ private fun BmsItem(
 ) = Row(
     modifier = Modifier
         .fillMaxWidth()
+        .heightIn(min = 64.dp)
         .clickable(onClick = onClick),
     verticalAlignment = Alignment.CenterVertically,
 ) {

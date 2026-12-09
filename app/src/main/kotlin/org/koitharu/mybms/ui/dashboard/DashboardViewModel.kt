@@ -6,10 +6,12 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koitharu.bmslib.client.BmsClient
 import org.koitharu.bmslib.model.BmsDescriptor
+import org.koitharu.bmslib.model.ConnectionState
 import org.koitharu.mybms.connection.BmsConnectionManager
 import org.koitharu.mybms.ui.common.MviViewModel
 
@@ -22,32 +24,46 @@ class DashboardViewModel @AssistedInject constructor(
     private val client: BmsClient
         get() = connectionManager.getOrCreate(bms)
 
-    init {
-        viewModelScope.launch(Dispatchers.Default) {
-            client.telemetry.collect { telemetry ->
-                state.update { it.copy(telemetry = telemetry) }
-            }
-        }
-        connectToBms()
-    }
+    private var watcherJob: Job? = connectToBms()
 
     override fun handleIntent(intent: DashboardIntent) {
         when (intent) {
-            DashboardIntent.Connect -> client.connect()
-            DashboardIntent.Disconnect -> client.disconnect()
+            DashboardIntent.Connect -> {
+                watcherJob?.cancel()
+                watcherJob = connectToBms()
+            }
+
+            DashboardIntent.Disconnect -> {
+                watcherJob?.cancel()
+                watcherJob = null
+                client.disconnect()
+            }
         }
     }
 
-    private fun connectToBms() = viewModelScope.launch(Dispatchers.Default) {
+    private fun connectToBms(): Job = viewModelScope.launch(Dispatchers.Default) {
         launch {
-            client.connectionState
-                .collect { connectionState ->
-                    state.update {
-                        it.copy(
-                            connectionState = connectionState
-                        )
+            try {
+                client.connectionState
+                    .collect { connectionState ->
+                        state.update {
+                            it.copy(
+                                connectionState = connectionState
+                            )
+                        }
                     }
+            } finally {
+                state.update { it.copy(connectionState = ConnectionState.DISCONNECTED_BY_USER) }
+            }
+        }
+        launch {
+            try {
+                client.telemetry.collect { telemetry ->
+                    state.update { it.copy(telemetry = telemetry) }
                 }
+            } finally {
+                state.update { it.copy(telemetry = null) }
+            }
         }
         client.connect()
     }

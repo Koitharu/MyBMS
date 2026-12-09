@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.koitharu.bmslib.model.BmsDescriptor
 import org.koitharu.bmslib.model.ConnectionState
 import org.koitharu.mybms.R
+import org.koitharu.mybms.ui.common.HomeAsUpButton
 import org.koitharu.mybms.ui.common.MviIntentHandler
 import org.koitharu.mybms.ui.common.compose.IconButtonWithTooltip
 import org.koitharu.mybms.ui.common.rememberSnackbarErrorHandler
@@ -75,6 +76,9 @@ private fun DashboardContent(
                         }
                     )
                 )
+            },
+            navigationIcon = {
+                HomeAsUpButton()
             },
             actions = {
                 Crossfade(
