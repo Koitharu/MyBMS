@@ -1,0 +1,4 @@
+Android application for monitoring JiKong® SmartBMS state.
+- Showing main values e.g. battery percent, voltage, current, power, temperature, etc.
+- Background monitoring with displaying information in notification
+- Predict remaining charging/discharging time
