@@ -29,15 +29,14 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.koitharu.bmslib.util.format
 import org.koitharu.mybms.R
-import org.koitharu.bmslib.model.BatteryUsagePoint
-import kotlin.Double.Companion.NaN
+import org.koitharu.mybms.ui.dashboard.model.ChartPoint
 
 @Composable
 fun VoltageHistoryWidget(
     modifier: Modifier = Modifier,
     isLoading: Boolean,
     voltage: Double,
-    usage: ImmutableList<BatteryUsagePoint>,
+    usage: ImmutableList<ChartPoint>,
 ) = DashboardWidget(
     modifier = Modifier
         .fillMaxWidth()
@@ -83,65 +82,65 @@ fun VoltageHistoryWidget(
 
 @Composable
 private fun VoltageChart(
-    points: ImmutableList<BatteryUsagePoint>,
+    points: ImmutableList<ChartPoint>,
     modifier: Modifier = Modifier,
     lineColor: Color = Color.Blue,
     outlineColor: Color = Color.Gray,
-) {
-    if (points.size < 2) return
+) = Canvas(modifier = modifier) {
+    drawLine(
+        color = outlineColor,
+        start = Offset(0f, 0f),
+        end = Offset(0f, size.height)
+    )
+    drawLine(
+        color = outlineColor,
+        start = Offset(0f, size.height),
+        end = Offset(size.width, size.height)
+    )
 
-    Canvas(modifier = modifier) {
-        val minX = points.minOf { it.timestamp }
-        val maxX = points.maxOf { it.timestamp }
-        val minY = points.minOf { it.voltage } - 1.0
-        val maxY = points.maxOf { it.voltage } + 1.0
+    if (points.size < 2) {
+        return@Canvas
+    }
 
-        val rangeX = (maxX - minX).let { if (it == 0L) 1f else it.toFloat() }
-        val rangeY = (maxY - minY).let { if (it == 0.0) 1f else it.toFloat() }
+    val minX = points.minOf { it.timestamp }
+    val maxX = points.maxOf { it.timestamp }
+    val minY = points.minOf { it.value } - 1.0
+    val maxY = points.maxOf { it.value } + 1.0
 
-        val path = Path()
+    val rangeX = (maxX - minX).let { if (it == 0L) 1f else it.toFloat() }
+    val rangeY = (maxY - minY).let { if (it == 0.0) 1f else it.toFloat() }
 
-        points.forEachIndexed { index, (val timestamp, val voltage) ->
-            val cx = ((timestamp - minX) / rangeX) * size.width
-            val cy = size.height - (((voltage - minY) / rangeY) * size.height).toFloat()
+    val path = Path()
 
-            if (index == 0) {
-                path.moveTo(cx, cy)
-            } else {
-                path.lineTo(cx, cy)
-            }
+    points.forEachIndexed { index, (val timestamp, val value) ->
+        val cx = ((timestamp - minX) / rangeX) * size.width
+        val cy = size.height - (((value - minY) / rangeY) * size.height).toFloat()
+
+        if (index == 0) {
+            path.moveTo(cx, cy)
+        } else {
+            path.lineTo(cx, cy)
         }
+    }
 
-        drawLine(
-            color = outlineColor,
-            start = Offset(0f, 0f),
-            end = Offset(0f, size.height)
+    drawPath(
+        path = path,
+        color = lineColor,
+        style = Stroke(
+            width = 2.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
         )
-        drawLine(
-            color = outlineColor,
-            start = Offset(0f, size.height),
-            end = Offset(size.width, size.height)
+    )
+
+    path.lineTo(size.width, size.height)
+    path.lineTo(0f, size.height)
+    path.close()
+
+    clipPath(path) {
+        drawRect(
+            brush = Brush.verticalGradient(listOf(lineColor, Color.Transparent)),
         )
-
-        drawPath(
-            path = path,
-            color = lineColor,
-            style = Stroke(
-                width = 2.dp.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-        )
-
-        path.lineTo(size.width, size.height)
-        path.lineTo(0f, size.height)
-        path.close()
-
-        clipPath(path) {
-            drawRect(
-                brush = Brush.verticalGradient(listOf(lineColor, Color.Transparent)),
-            )
-        }
     }
 }
 
@@ -152,25 +151,21 @@ private fun PreviewVoltageHistoryWidget() = DashboardWidgetPreview {
         isLoading = false,
         voltage = 12.7,
         usage = persistentListOf(
-            BatteryUsagePoint(
+            ChartPoint(
                 timestamp = 10L,
-                voltage = 13.05,
-                current = NaN,
+                value = 13.05,
             ),
-            BatteryUsagePoint(
+            ChartPoint(
                 timestamp = 20L,
-                voltage = 13.06,
-                current = NaN,
+                value = 13.06,
             ),
-            BatteryUsagePoint(
+            ChartPoint(
                 timestamp = 30L,
-                voltage = 12.0,
-                current = NaN,
+                value = 12.0,
             ),
-            BatteryUsagePoint(
+            ChartPoint(
                 timestamp = 40L,
-                voltage = 12.4,
-                current = NaN,
+                value = 12.4,
             ),
         ),
     )

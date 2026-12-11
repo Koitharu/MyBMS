@@ -5,6 +5,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
@@ -16,6 +17,7 @@ import org.koitharu.bmslib.model.ConnectionState
 import org.koitharu.mybms.connection.BmsConnectionManager
 import org.koitharu.mybms.storage.memory.BatteryUsageStorage
 import org.koitharu.mybms.ui.common.MviViewModel
+import org.koitharu.mybms.ui.dashboard.model.ChartPoint
 
 @HiltViewModel(assistedFactory = DashboardViewModel.Factory::class)
 class DashboardViewModel @AssistedInject constructor(
@@ -68,7 +70,18 @@ class DashboardViewModel @AssistedInject constructor(
                         val usageHistory = usageCollector.snapshot()
                         it.copy(
                             telemetry = telemetry,
-                            usageHistory = usageHistory,
+                            voltageChart = usageHistory.map { point ->
+                                ChartPoint(
+                                    timestamp = point.timestamp,
+                                    value = point.voltage,
+                                )
+                            }.toImmutableList(),
+                            currentChart = usageHistory.map { point ->
+                                ChartPoint(
+                                    timestamp = point.timestamp,
+                                    value = point.current,
+                                )
+                            }.toImmutableList(),
                             estimatedTimeLeft = if (telemetry.isCharging) {
                                 timeEstimationHelper.estimatedChargingTime(telemetry)
                             } else {

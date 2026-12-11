@@ -144,7 +144,7 @@ private fun DashboardContent(
             VoltageHistoryWidget(
                 isLoading = state.isLoading,
                 voltage = state.telemetry?.voltageVolts ?: NaN,
-                usage = state.usageHistory,
+                usage = state.voltageChart,
             )
         }
         item(
@@ -154,7 +154,7 @@ private fun DashboardContent(
             CurrentHistoryWidget(
                 isLoading = state.isLoading,
                 current = state.telemetry?.currentAmps ?: NaN,
-                usage = state.usageHistory,
+                usage = state.currentChart,
             )
         }
     }

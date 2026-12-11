@@ -1,7 +1,6 @@
 package org.koitharu.bmslib.client
 
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
@@ -18,10 +17,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import org.koitharu.bmslib.ble.BluetoothCompat
 import org.koitharu.bmslib.model.BalanceState
 import org.koitharu.bmslib.model.BmsAlarm
 import org.koitharu.bmslib.model.BmsDescriptor
@@ -31,11 +32,11 @@ import org.koitharu.bmslib.model.ConnectionState.CONNECTING
 import org.koitharu.bmslib.model.ConnectionState.DISCONNECTED
 import org.koitharu.bmslib.model.ConnectionState.DISCONNECTED_BY_USER
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.EnumSet
 import java.util.UUID
 import kotlin.Double.Companion.NaN
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @SuppressLint("MissingPermission")
 internal class JkBmsClient(
@@ -53,20 +54,27 @@ internal class JkBmsClient(
     override val telemetry = MutableStateFlow(BmsTelemetry())
     override val connectionState = MutableStateFlow(DISCONNECTED)
 
+    private val adapter =
+        (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+
     private var bluetoothGatt: BluetoothGatt? = null
     private var rxCharacteristic: BluetoothGattCharacteristic? = null
-    private val rxBuffer = ByteBuffer.allocate(320)
+    private val rxBuffer = PingPongBuffer(320)
+
+    private var reconnectJob: Job? = null
+    private var connectRetries = 0
 
     override fun connect() {
         if (connectionState.value.isConnectedOrConnecting) {
             return
         }
         connectionState.value = CONNECTING
-        val adapter =
-            (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        val device = adapter.getRemoteDevice(descriptor.address)
-        bluetoothGatt =
-            device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        bluetoothGatt = BluetoothCompat.connectGatt(
+            context = context,
+            device = adapter.getRemoteDevice(descriptor.address),
+            isAutoConnect = false,
+            callback = gattCallback
+        )
     }
 
     override fun disconnect() {
@@ -77,6 +85,9 @@ internal class JkBmsClient(
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                reconnectJob?.cancel()
+                reconnectJob = null
+                connectRetries = 0
                 gatt.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 onDisconnected()
@@ -167,30 +178,30 @@ internal class JkBmsClient(
             rxBuffer.clear()
         }
 
-        for (b in chunk) {
-            rxBuffer.put(b)
-        }
+        rxBuffer.write(chunk)
 
         if (rxBuffer.position() >= 300) {
-            connectionState.compareAndSet(CONNECTING, CONNECTED)
-            val frame = rxBuffer.array()
-            rxBuffer.clear()
-            parseBdFrame(frame)?.let { status ->
-                telemetry.value = status
+            rxBuffer
+
+            val isJustConnected = connectionState.compareAndSet(CONNECTING, CONNECTED)
+            rxBuffer.swapAndParse { frame ->
+                if (isJustConnected || isTelemetryOutdated()) {
+                    parseFrame(frame)?.let { status ->
+                        telemetry.value = status
+                    }
+                }
             }
         }
     }
 
-    private fun parseBdFrame(frame: ByteArray): BmsTelemetry? {
-        if (frame.size < 300 || frame[4] != 0x02.toByte()) return null
+    private fun parseFrame(buffer: ByteBuffer): BmsTelemetry? {
+        if (buffer.remaining() < 300 || buffer[4] != 0x02.toByte()) return null
 
         var calcCrc = 0
         for (i in 0 until 299) {
-            calcCrc += (frame[i].toInt() and 0xFF)
+            calcCrc += (buffer[i].toInt() and 0xFF)
         }
-        if ((calcCrc and 0xFF).toByte() != frame[299]) return null
-
-        val buffer = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN)
+        if ((calcCrc and 0xFF).toByte() != buffer[299]) return null
 
         val vOld = buffer.getInt(118).toLong() and 0xFFFFFFFFL
         val vNew = buffer.getInt(150).toLong() and 0xFFFFFFFFL
@@ -213,11 +224,11 @@ internal class JkBmsClient(
         val summaryBase = if (offset == 32) 74 else 58
         val avgCellMv = buffer.getShort(summaryBase).toInt() and 0xFFFF
         val deltaCellMv = buffer.getShort(summaryBase + 2).toInt() and 0xFFFF
-        val maxCellIdx = (frame[summaryBase + 4].toInt() and 0xFF) + 1
-        val minCellIdx = (frame[summaryBase + 5].toInt() and 0xFF) + 1
+        val maxCellIdx = (buffer[summaryBase + 4].toInt() and 0xFF) + 1
+        val minCellIdx = (buffer[summaryBase + 5].toInt() and 0xFF) + 1
 
         val balanceCurrentMa = buffer.getShort(112 + offset).toInt() // signed Int16
-        val balanceState = frame[114 + offset].toInt() and 0xFF
+        val balanceState = buffer[114 + offset].toInt() and 0xFF
 
         val voltageMv = buffer.getInt(118 + offset).toLong() and 0xFFFFFFFFL
         val powerMw = buffer.getInt(122 + offset).toLong() and 0xFFFFFFFFL
@@ -230,15 +241,15 @@ internal class JkBmsClient(
         val temp2 = if (rawT2 <= -900) NaN else rawT2 / 10.0
 
         val alarmMask = buffer.getShort(136 + offset).toInt() and 0xFFFF
-        val soc = frame[141 + offset].toInt() and 0xFF
+        val soc = buffer[141 + offset].toInt() and 0xFF
         val remainingMah = buffer.getInt(142 + offset).toLong() and 0xFFFFFFFFL
         val nominalMah = buffer.getInt(146 + offset).toLong() and 0xFFFFFFFFL
         val cycleCount = buffer.getInt(150 + offset)
         val totalCycleMah = buffer.getInt(154 + offset).toLong() and 0xFFFFFFFFL
-        val soh = frame[158 + offset].toInt() and 0xFF
+        val soh = buffer[158 + offset].toInt() and 0xFF
 
-        val chargeMosOn = (frame[166 + offset].toInt() and 0xFF) != 0
-        val dischargeMosOn = (frame[167 + offset].toInt() and 0xFF) != 0
+        val chargeMosOn = (buffer[166 + offset].toInt() and 0xFF) != 0
+        val dischargeMosOn = (buffer[167 + offset].toInt() and 0xFF) != 0
         val uptimeSec = buffer.getInt(170 + offset).toLong() and 0xFFFFFFFFL
 
         return BmsTelemetry(
@@ -327,7 +338,25 @@ internal class JkBmsClient(
         rxBuffer.clear()
         if (connectionState.value != DISCONNECTED_BY_USER) {
             connectionState.value = DISCONNECTED
+            if (!adapter.isEnabled) {
+                reconnectJob?.cancel()
+                reconnectJob = null
+                connectRetries = 0
+                return
+            }
+            val prevJob = reconnectJob
+            reconnectJob = connectionScope.launch {
+                prevJob?.cancelAndJoin()
+                connectRetries++
+                delay((3 * connectRetries).seconds)
+                connect()
+            }
         }
+    }
+
+    private fun isTelemetryOutdated(): Boolean {
+        val now = System.currentTimeMillis()
+        return telemetry.value.timestamp + UPDATE_DELAY <= now
     }
 
     private companion object {
@@ -337,6 +366,8 @@ internal class JkBmsClient(
 
         const val CMD_DEVICE_INFO: Byte = 0x97.toByte()
         const val CMD_CELL_INFO: Byte = 0x96.toByte()
+
+        const val UPDATE_DELAY = 1_000L
     }
 }
 

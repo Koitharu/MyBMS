@@ -41,6 +41,9 @@ data class BmsTelemetry internal constructor(
 ) {
 
     @Stable
+    val timestamp = System.currentTimeMillis()
+
+    @Stable
     val isCharging: Boolean
         get() = !currentAmps.isNaN() && currentAmps > 0.0
 
