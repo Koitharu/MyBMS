@@ -6,11 +6,13 @@ import android.content.Intent
 import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationCompat.BADGE_ICON_NONE
 import androidx.core.app.NotificationCompat.CATEGORY_STATUS
 import androidx.core.app.NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
 import androidx.core.app.NotificationCompat.PRIORITY_LOW
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
+import org.koitharu.bmslib.math.TimeEstimationHelper
 import org.koitharu.bmslib.model.BmsDescriptor
 import org.koitharu.bmslib.model.BmsTelemetry
 import org.koitharu.bmslib.model.ConnectionState
@@ -22,12 +24,14 @@ import org.koitharu.bmslib.util.format
 import org.koitharu.mybms.R
 import org.koitharu.mybms.ui.MainActivity
 import org.koitharu.mybms.ui.common.chargingState
+import org.koitharu.mybms.ui.common.formatLocalized
 
 class NotificationFactory(
     private val context: Context,
 ) {
 
     private val notificationManager = NotificationManagerCompat.from(context.applicationContext)
+    private val timeEstimationHelper = TimeEstimationHelper()
 
     fun create(bms: BmsDescriptor): Notification {
         ensureChannelExist(bms)
@@ -82,6 +86,7 @@ class NotificationFactory(
             .setOngoing(true)
             .setCategory(CATEGORY_STATUS)
             .setShowWhen(false)
+            .setBadgeIconType(BADGE_ICON_NONE)
             .setContentIntent(
                 PendingIntentCompat.getActivity(
                     context, 0, Intent(
@@ -100,6 +105,7 @@ class NotificationFactory(
             channelId,
             NotificationManagerCompat.IMPORTANCE_LOW
         ).setName(bms.displayName)
+            .setShowBadge(false)
             .build()
         notificationManager.createNotificationChannel(channel)
     }
@@ -121,6 +127,17 @@ class NotificationFactory(
         }
         if (!temp1Celsius.isNaN()) {
             add(context.getString(R.string.template_temperature, temp1Celsius.format(decimals = 1)))
+        }
+        if (isCharging) {
+            val timeLeft = timeEstimationHelper.estimatedChargingTime(this@buildSummary)
+            if (timeLeft != null) {
+                add(
+                    context.getString(
+                        R.string.template_time_left,
+                        timeLeft.formatLocalized(context)
+                    )
+                )
+            }
         }
     }.joinToString(
         separator = " • ",

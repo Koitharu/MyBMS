@@ -11,20 +11,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.koitharu.bmslib.util.format
 import org.koitharu.mybms.R
-import org.koitharu.mybms.ui.common.chargingState
+import org.koitharu.mybms.ui.common.formatLocalized
 import kotlin.Double.Companion.NaN
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 @Composable
 fun PowerWidget(
     isLoading: Boolean,
     currentAmps: Double,
     powerWatts: Double,
+    timeLeft: Duration?,
 ) = DashboardWidget(
     isLoading = isLoading,
 ) {
@@ -84,7 +88,14 @@ fun PowerWidget(
         modifier = Modifier.padding(
             all = DashboardWidgetDefaults.outerPadding
         ),
-        text = stringResource(chargingState(currentAmps)),
+        text = if (timeLeft != null) {
+            stringResource(
+                R.string.template_time_left,
+                timeLeft.formatLocalized(LocalContext.current)
+            )
+        } else {
+            "-"
+        },
         style = MaterialTheme.typography.bodyMedium,
     )
 }
@@ -97,6 +108,7 @@ private fun PreviewPowerWidget() = DashboardWidgetPreview {
         isLoading = false,
         currentAmps = 20.1,
         powerWatts = 420.0,
+        timeLeft = 235.minutes,
     )
 }
 
@@ -107,5 +119,6 @@ private fun PreviewEmptyPowerWidget() = DashboardWidgetPreview {
         isLoading = false,
         currentAmps = NaN,
         powerWatts = NaN,
+        timeLeft = null,
     )
 }

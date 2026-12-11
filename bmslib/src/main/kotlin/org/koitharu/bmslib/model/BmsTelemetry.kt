@@ -1,5 +1,6 @@
 package org.koitharu.bmslib.model
 
+import androidx.compose.runtime.Stable
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -39,6 +40,11 @@ data class BmsTelemetry internal constructor(
     val alarms: ImmutableSet<BmsAlarm> = persistentSetOf(),
 ) {
 
+    @Stable
     val isCharging: Boolean
         get() = !currentAmps.isNaN() && currentAmps > 0.0
+
+    @Stable
+    val cellCount: Int
+        get() = cellVoltagesVolts.size
 }

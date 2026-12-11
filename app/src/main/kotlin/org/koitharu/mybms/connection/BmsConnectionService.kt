@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.koitharu.bmslib.model.BmsDescriptor
+import org.koitharu.mybms.storage.memory.BatteryUsageStorage
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -26,6 +27,9 @@ class BmsConnectionService : LifecycleService() {
 
     @Inject
     lateinit var connectionManager: BmsConnectionManager
+
+    @Inject
+    lateinit var usageStorage: BatteryUsageStorage
 
     private lateinit var notificationFactory: NotificationFactory
     private lateinit var notificationManager: NotificationManagerCompat
@@ -71,6 +75,7 @@ class BmsConnectionService : LifecycleService() {
     @RequiresPermission(android.Manifest.permission.POST_NOTIFICATIONS)
     private fun startWatcher(bms: BmsDescriptor, startId: Int) {
         lifecycleScope.launch(Dispatchers.Default) {
+            val usageCollection = usageStorage[bms.address]
             connectionManager.observeConnection(bms, createIfMissing = true)
                 .flatMapLatest { client ->
                     if (client == null) {
@@ -80,6 +85,7 @@ class BmsConnectionService : LifecycleService() {
                             client.connectionState,
                             client.telemetry
                         ) { connectionState, telemetry ->
+                            usageCollection.add(telemetry)
                             notificationFactory.create(
                                 bms = bms,
                                 connectionState = connectionState,

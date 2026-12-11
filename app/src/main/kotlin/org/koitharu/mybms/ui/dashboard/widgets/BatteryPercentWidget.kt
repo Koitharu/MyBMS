@@ -21,17 +21,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import org.koitharu.bmslib.util.format
 import org.koitharu.mybms.R
 import org.koitharu.mybms.ui.common.batteryColor
 import org.koitharu.mybms.ui.common.batteryIcon
+import org.koitharu.mybms.ui.common.chargingState
 
 @Composable
 fun BatteryPercentWidget(
     modifier: Modifier = Modifier,
     isLoading: Boolean,
     percent: Int,
-    voltage: Double,
+    current: Double,
     isCharging: Boolean,
 ) = DashboardWidget(
     isLoading = isLoading,
@@ -39,7 +39,7 @@ fun BatteryPercentWidget(
     Row(
         modifier = Modifier.padding(DashboardWidgetDefaults.outerPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box {
             Icon(
@@ -79,11 +79,7 @@ fun BatteryPercentWidget(
         modifier = Modifier.padding(
             all = DashboardWidgetDefaults.outerPadding
         ),
-        text = if (voltage.isNaN()) {
-            stringResource(R.string.unknown)
-        } else {
-            stringResource(R.string.template_voltage, voltage.format(2))
-        },
+        text = stringResource(chargingState(current)),
         style = MaterialTheme.typography.titleMedium
     )
 }
@@ -94,7 +90,7 @@ private fun PreviewBatteryPercentWidget() = DashboardWidgetPreview {
     BatteryPercentWidget(
         isLoading = false,
         percent = 25,
-        voltage = 12.9,
+        current = -4.0,
         isCharging = false,
     )
 }
@@ -105,7 +101,7 @@ private fun PreviewChargingBatteryPercentWidget() = DashboardWidgetPreview {
     BatteryPercentWidget(
         isLoading = false,
         percent = 64,
-        voltage = 13.1,
+        current = 20.0,
         isCharging = true,
     )
 }
@@ -116,7 +112,7 @@ private fun PreviewEmptyBatteryPercentWidget() = DashboardWidgetPreview {
     BatteryPercentWidget(
         isLoading = false,
         percent = -1,
-        voltage = Double.NaN,
+        current = Double.NaN,
         isCharging = false,
     )
 }

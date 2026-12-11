@@ -13,4 +13,6 @@
     <color name="level_orange">#EF6C00</color>
     <color name="level_red">#D84315</color>
     <color name="level_unknown">#0097A7</color>
+    <color name="fine_blue">#1976D2</color>
+    <color name="fine_red">#D32F2F</color>
 </resources>

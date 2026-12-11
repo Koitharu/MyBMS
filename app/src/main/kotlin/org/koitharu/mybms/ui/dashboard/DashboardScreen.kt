@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -31,7 +32,9 @@ import org.koitharu.mybms.ui.common.rememberSnackbarErrorHandler
 import org.koitharu.mybms.ui.dashboard.DashboardIntent.Connect
 import org.koitharu.mybms.ui.dashboard.DashboardIntent.Disconnect
 import org.koitharu.mybms.ui.dashboard.widgets.BatteryPercentWidget
+import org.koitharu.mybms.ui.dashboard.widgets.CurrentHistoryWidget
 import org.koitharu.mybms.ui.dashboard.widgets.PowerWidget
+import org.koitharu.mybms.ui.dashboard.widgets.VoltageHistoryWidget
 import kotlin.Double.Companion.NaN
 
 @Composable
@@ -122,7 +125,7 @@ private fun DashboardContent(
             BatteryPercentWidget(
                 isLoading = state.isLoading,
                 percent = state.telemetry?.socPercent ?: -1,
-                voltage = state.telemetry?.voltageVolts ?: NaN,
+                current = state.telemetry?.currentAmps ?: NaN,
                 isCharging = state.telemetry?.isCharging == true
             )
         }
@@ -131,6 +134,27 @@ private fun DashboardContent(
                 isLoading = state.isLoading,
                 currentAmps = state.telemetry?.currentAmps ?: NaN,
                 powerWatts = state.telemetry?.powerWatts ?: NaN,
+                timeLeft = state.estimatedTimeLeft,
+            )
+        }
+        item(
+            key = "voltage",
+            span = StaggeredGridItemSpan.FullLine,
+        ) {
+            VoltageHistoryWidget(
+                isLoading = state.isLoading,
+                voltage = state.telemetry?.voltageVolts ?: NaN,
+                usage = state.usageHistory,
+            )
+        }
+        item(
+            key = "current",
+            span = StaggeredGridItemSpan.FullLine,
+        ) {
+            CurrentHistoryWidget(
+                isLoading = state.isLoading,
+                current = state.telemetry?.currentAmps ?: NaN,
+                usage = state.usageHistory,
             )
         }
     }

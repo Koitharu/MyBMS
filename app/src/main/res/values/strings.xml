@@ -24,4 +24,13 @@
     <string name="disconnect">Disconnect</string>
     <string name="back">Back</string>
     <string name="enable_bluetooth">Enable Bluetooth</string>
+    <string name="duration_days_short">%d d</string>
+    <string name="duration_hours_short">%d hr</string>
+    <string name="duration_minutes_short">%d min</string>
+    <string name="duration_hours_minutes">%1$d hr %2$d min</string>
+    <string name="duration_days_hours">%1$d d %2$d hr</string>
+    <string name="duration_less_than_minute">&lt; 1 min</string>
+    <string name="template_time_left">%s left</string>
+    <string name="voltage">Voltage</string>
+    <string name="current">Current</string>
 </resources>

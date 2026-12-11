@@ -10,14 +10,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koitharu.bmslib.client.BmsClient
+import org.koitharu.bmslib.math.TimeEstimationHelper
 import org.koitharu.bmslib.model.BmsDescriptor
 import org.koitharu.bmslib.model.ConnectionState
 import org.koitharu.mybms.connection.BmsConnectionManager
+import org.koitharu.mybms.storage.memory.BatteryUsageStorage
 import org.koitharu.mybms.ui.common.MviViewModel
 
 @HiltViewModel(assistedFactory = DashboardViewModel.Factory::class)
 class DashboardViewModel @AssistedInject constructor(
     @Assisted private val bms: BmsDescriptor,
+    usageStorage: BatteryUsageStorage,
     private val connectionManager: BmsConnectionManager,
 ) : MviViewModel<DashboardState, DashboardIntent, Nothing>(DashboardState(bms)) {
 
@@ -25,6 +28,8 @@ class DashboardViewModel @AssistedInject constructor(
         get() = connectionManager.getOrCreate(bms)
 
     private var watcherJob: Job? = connectToBms()
+    private val usageCollector = usageStorage[bms.address]
+    private val timeEstimationHelper = TimeEstimationHelper()
 
     override fun handleIntent(intent: DashboardIntent) {
         when (intent) {
@@ -59,7 +64,21 @@ class DashboardViewModel @AssistedInject constructor(
         launch {
             try {
                 client.telemetry.collect { telemetry ->
-                    state.update { it.copy(telemetry = telemetry) }
+                    state.update {
+                        val usageHistory = usageCollector.snapshot()
+                        it.copy(
+                            telemetry = telemetry,
+                            usageHistory = usageHistory,
+                            estimatedTimeLeft = if (telemetry.isCharging) {
+                                timeEstimationHelper.estimatedChargingTime(telemetry)
+                            } else {
+                                timeEstimationHelper.estimatedDischargingTime(
+                                    telemetry = telemetry,
+                                    usageHistory = usageHistory,
+                                )
+                            },
+                        )
+                    }
                 }
             } finally {
                 state.update { it.copy(telemetry = null) }
